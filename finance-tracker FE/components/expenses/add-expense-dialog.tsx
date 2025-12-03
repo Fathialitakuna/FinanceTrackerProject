@@ -9,11 +9,12 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
+import type { Expense } from "./expense-table"
 
 interface AddExpenseDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onAdd: (expense: any) => void
+  onAdd: (newExpense: Omit<Expense, "id">) => Promise<void> // ✅ kirim data ke parent
 }
 
 export function AddExpenseDialog({ open, onOpenChange, onAdd }: AddExpenseDialogProps) {
@@ -27,7 +28,7 @@ export function AddExpenseDialog({ open, onOpenChange, onAdd }: AddExpenseDialog
     category: "",
   })
 
-  // 🔹 Ambil kategori dengan jenis = "pengeluaran"
+  // 🔹 Ambil kategori pengeluaran
   useEffect(() => {
     const fetchCategories = async () => {
       try {
@@ -57,52 +58,40 @@ export function AddExpenseDialog({ open, onOpenChange, onAdd }: AddExpenseDialog
   }, [open])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    try {
-      const token = localStorage.getItem("token")
-      if (!token) throw new Error("Token tidak ditemukan")
-
-      const response = await fetch("http://localhost:8000/api/pengeluaran", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          kategori: formData.category,
-          jumlah: formData.amount,
-          tanggal: formData.date,
-          catatan: formData.description,
-        }),
-
-      })
-
-      if (!response.ok) throw new Error("Gagal menambah pengeluaran")
-      const data = await response.json()
-      onAdd(data.data)
-
-      toast({
-        title: "Berhasil!",
-        description: "Pengeluaran berhasil ditambahkan",
-      })
-
-      setFormData({
-        date: new Date().toISOString().split("T")[0],
-        time: new Date().toTimeString().slice(0, 5),
-        amount: "",
-        description: "",
-        category: categories.length > 0 ? categories[0].nama : "",
-      })
-
-      onOpenChange(false)
-    } catch (error: any) {
-      toast({
-        title: "Gagal",
-        description: error.message || "Terjadi kesalahan saat menambah pengeluaran",
-        variant: "destructive",
-      })
+  e.preventDefault()
+  try {
+    const newExpense = {
+      kategori: formData.category,
+      jumlah: Number(formData.amount),
+      tanggal: formData.date,
+      catatan: formData.description,
     }
+
+    await onAdd(newExpense) // ✅ kirim data ke parent (ExpenseTracker)
+
+    toast({
+      title: "Berhasil!",
+      description: "Pengeluaran berhasil ditambahkan",
+    })
+
+    setFormData({
+      date: new Date().toISOString().split("T")[0],
+      time: new Date().toTimeString().slice(0, 5),
+      amount: "",
+      description: "",
+      category: categories.length > 0 ? categories[0].nama : "",
+    })
+
+    onOpenChange(false)
+  } catch (error: any) {
+    toast({
+      title: "Gagal",
+      description: error.message || "Terjadi kesalahan saat menambah pengeluaran",
+      variant: "destructive",
+    })
   }
+}
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

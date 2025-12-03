@@ -1,165 +1,291 @@
-  "use client"
+"use client"
 
-  import { useState, useEffect } from "react"
-  import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-  import { Button } from "@/components/ui/button"
-  import { Plus, ArrowLeft } from "lucide-react"
-  import Link from "next/link"
-  import { ExpenseTable, Expense } from "./expense-table"
-  import { AddExpenseDialog } from "./add-expense-dialog"
-  import { EditExpenseDialog } from "./edit-expense-dialog"
-  import AddCategoryDialog from "../category/add-category-dialog" // ✅ tambahkan import
+import { useState, useEffect } from "react"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Plus, ArrowLeft } from "lucide-react"
+import Link from "next/link"
+import { ExpenseTable, Expense } from "./expense-table"
+import { AddExpenseDialog } from "./add-expense-dialog"
+import { EditExpenseDialog } from "./edit-expense-dialog"
+import AddCategoryDialog from "../category/add-category-dialog"
+import { useToast } from "@/hooks/use-toast"
 
-  export function ExpenseTracker() {
-    const [expenses, setExpenses] = useState<Expense[]>([])
-    const [isDialogOpen, setIsDialogOpen] = useState(false)
-    const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false) // ✅ state baru
-    const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
+export function ExpenseTracker() {
+  const { toast } = useToast()
 
-    // ✅ Ambil data pengeluaran dari backend
-    useEffect(() => {
-      const fetchExpenses = async () => {
-        try {
-          const token = localStorage.getItem("token")
-          const response = await fetch("http://localhost:8000/api/pengeluaran", {
-            headers: { Authorization: `Bearer ${token}` },
-          })
-          if (!response.ok) throw new Error("Gagal mengambil data pengeluaran")
-          const data = await response.json()
-          setExpenses(data)
-        } catch (error) {
-          console.error("Error:", error)
-        }
-      }
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [rawExpenses, setRawExpenses] = useState<Expense[]>([])
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false)
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
 
-      fetchExpenses()
-    }, [])
+  // ==== FILTER STATE ====
+  const [selectedMonth, setSelectedMonth] = useState("")
 
-    // ✅ Tambah pengeluaran baru (POST)
-    const handleAddExpense = async (newExpense: Omit<Expense, "id">) => {
-      try {
-        const token = localStorage.getItem("token")
-        const response = await fetch("http://localhost:8000/api/pengeluaran", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(newExpense),
+  // ===============================
+  // FETCH PENGELUARAN + SCHEDULER
+  // ===============================
+  const fetchExpenses = async () => {
+    try {
+      setIsLoading(true)
+      const token = localStorage.getItem("token")
+
+      // 1. Ambil pengeluaran manual
+      const res1 = await fetch("http://localhost:8000/api/pengeluaran", {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const pengeluaran = await res1.json()
+
+      // 2. Ambil scheduler
+      const res2 = await fetch("http://localhost:8000/api/scheduler", {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const scheduler = await res2.json()
+
+      // 3. Filter scheduler aktif bulan ini
+      const now = new Date()
+      const currentMonth = now.getMonth() + 1
+      const currentYear = now.getFullYear()
+
+      const schedulerExpense = scheduler
+        .filter((item: any) => item.jenis === "pengeluaran")
+        .filter((item: any) => {
+          const start = new Date(item.tanggal_mulai)
+          const end = item.tanggal_akhir ? new Date(item.tanggal_akhir) : null
+
+          const inRange =
+            start.getFullYear() <= currentYear &&
+            (end === null || end.getFullYear() >= currentYear)
+
+          return inRange
         })
+        .map((item: any) => ({
+          id: `sch-${item.id}`,
+          kategori: item.catatan || "Jadwal otomatis",
+          jumlah: item.jumlah,
+          tanggal: item.tanggal_mulai,
+          catatan: "(Scheduler) " + (item.catatan ?? ""),
+        }))
 
-        if (!response.ok) throw new Error("Gagal menambahkan pengeluaran")
-        const result = await response.json()
-        setExpenses((prev) => [result.data, ...prev])
-      } catch (error) {
-        console.error("Error:", error)
-      }
+      // 4. Gabungkan pengeluaran manual + scheduler
+      const merged = [...pengeluaran, ...schedulerExpense]
+
+      setExpenses(merged)
+      setRawExpenses(merged)
+
+    } catch (error) {
+      toast({
+        title: "Gagal memuat data",
+        description: "Pastikan server Laravel berjalan.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchExpenses()
+  }, [])
+
+  // ===============================
+  // FILTER BY DATE
+  // ===============================
+  const filterByDate = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    setSelectedMonth(value)
+
+    if (!value) {
+      setExpenses(rawExpenses)
+      return
     }
 
-    // ✅ Hapus pengeluaran (DELETE)
-    const handleDelete = async (id: number) => {
-      try {
-        const token = localStorage.getItem("token")
-        const response = await fetch(`http://localhost:8000/api/pengeluaran/${id}`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        })
+    const [year, month] = value.split("-").map(Number)
 
-        if (!response.ok) throw new Error("Gagal menghapus data")
-        setExpenses((prev) => prev.filter((exp) => exp.id !== id))
-      } catch (error) {
-        console.error("Error:", error)
-      }
+    const filtered = rawExpenses.filter((item) => {
+      const tgl = new Date(item.tanggal)
+      return (
+        tgl.getFullYear() === year &&
+        tgl.getMonth() + 1 === month
+      )
+    })
+
+    setExpenses(filtered)
+  }
+
+  // ===============================
+  // TAMBAH
+  // ===============================
+  const handleAddExpense = async (newExpense: Omit<Expense, "id">) => {
+    try {
+      const token = localStorage.getItem("token")
+      const response = await fetch("http://localhost:8000/api/pengeluaran", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(newExpense),
+      })
+
+      if (!response.ok) throw new Error("Gagal menambahkan pengeluaran")
+      const result = await response.json()
+
+      setExpenses((prev) => [result.data, ...prev])
+    } catch (error) {
+      console.error("Error:", error)
     }
+  }
 
-    // ✅ Edit pengeluaran (PUT)
-    const handleEdit = async (updated: Expense) => {
-      try {
-        const token = localStorage.getItem("token")
-        const response = await fetch(`http://localhost:8000/api/pengeluaran/${updated.id}`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(updated),
-        })
+  // ===============================
+  // DELETE
+  // ===============================
+  const handleDelete = async (id: number) => {
+    try {
+      const token = localStorage.getItem("token")
+      const response = await fetch(`http://localhost:8000/api/pengeluaran/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      })
 
-        if (!response.ok) throw new Error("Gagal memperbarui pengeluaran")
-        const result = await response.json()
-
-        setExpenses((prev) => prev.map((e) => (e.id === updated.id ? result.data : e)))
-        setEditingExpense(null)
-      } catch (error) {
-        console.error("Error:", error)
-      }
+      if (!response.ok) throw new Error("Gagal menghapus data")
+      setExpenses((prev) => prev.filter((exp) => exp.id !== id))
+    } catch (error) {
+      console.error("Error:", error)
     }
+  }
 
-    const totalExpense = expenses.reduce((sum, e) => sum + Number(e.jumlah), 0)
-    const formatCurrency = (n: number) =>
-      new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(n)
+  // ===============================
+  // EDIT
+  // ===============================
+  const handleEdit = async (updated: Expense) => {
+    try {
+      const token = localStorage.getItem("token")
+      const response = await fetch(`http://localhost:8000/api/pengeluaran/${updated.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(updated),
+      })
 
-    return (
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" asChild>
-              <Link href="/dashboard">
-                <ArrowLeft className="h-5 w-5" />
-              </Link>
-            </Button>
-            <div>
-              <h2 className="text-3xl font-bold tracking-tight">Pengeluaran</h2>
-              <p className="text-muted-foreground">Kelola dan pantau pengeluaran Anda</p>
-            </div>
-          </div>
+      if (!response.ok) throw new Error("Gagal memperbarui pengeluaran")
 
-          <div className="flex items-center gap-2">
-            {/* ✅ Tombol tambah kategori */}
-            <Button onClick={() => setIsCategoryDialogOpen(true)} className="ml-auto mr-2">
-            <Plus className="h-4 w-4 mr-2" /> Tambah Kategori
+      const result = await response.json()
+
+      setExpenses((prev) =>
+        prev.map((e) => (e.id === updated.id ? result.data : e))
+      )
+
+      setEditingExpense(null)
+    } catch (error) {
+      console.error("Error:", error)
+    }
+  }
+
+  // ===============================
+  // TOTAL
+  // ===============================
+  const totalExpense = expenses.reduce((sum, e) => sum + Number(e.jumlah), 0)
+
+  const formatCurrency = (n: number) =>
+    new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      minimumFractionDigits: 0,
+    }).format(n)
+
+  return (
+    <div className="space-y-6">
+
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="icon" asChild>
+            <Link href="/dashboard">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
           </Button>
-
-            {/* ✅ Tombol tambah pengeluaran */}
-            <Button onClick={() => setIsDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" /> Tambah Pengeluaran
-            </Button>
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Pengeluaran</h2>
+            <p className="text-muted-foreground">Kelola dan pantau pengeluaran Anda</p>
           </div>
         </div>
 
-        {/* Total */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Total Pengeluaran Bulan Ini</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-destructive">{formatCurrency(totalExpense)}</div>
-            <p className="text-sm text-muted-foreground mt-1">{expenses.length} transaksi tercatat</p>
-          </CardContent>
-        </Card>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => setIsCategoryDialogOpen(true)} className="mr-2">
+            <Plus className="h-4 w-4 mr-2" /> Tambah Kategori
+          </Button>
 
-        {/* Tabel */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Riwayat Pengeluaran</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ExpenseTable expenses={expenses} onEdit={setEditingExpense} onDelete={handleDelete} />
-          </CardContent>
-        </Card>
-
-        {/* Dialog Tambah & Edit */}
-        <AddExpenseDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} onAdd={handleAddExpense} />
-        <AddCategoryDialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen} /> {/* ✅ dialog kategori */}
-        
-        {editingExpense && (
-          <EditExpenseDialog
-            expense={editingExpense}
-            onClose={() => setEditingExpense(null)}
-            onSave={handleEdit}
-          />
-        )}
+          <Button onClick={() => setIsDialogOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" /> Tambah Pengeluaran
+          </Button>
+        </div>
       </div>
-    )
-  }
+
+      {/* Total Pengeluaran */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Total Pengeluaran Bulan Ini</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-3xl font-bold text-destructive">
+            {formatCurrency(totalExpense)}
+          </div>
+          <p className="text-sm text-muted-foreground mt-1">
+            {expenses.length} transaksi tercatat
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Tabel */}
+      <Card>
+        <CardHeader>
+          <CardAction>
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={filterByDate}
+              className="border p-2 rounded"
+            />
+          </CardAction>
+          <CardTitle>Riwayat Pengeluaran</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <p>Memuat data...</p>
+          ) : (
+            <ExpenseTable
+              expenses={expenses}
+              onEdit={setEditingExpense}
+              onDelete={handleDelete}
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Dialog */}
+      <AddExpenseDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        onAdd={handleAddExpense}
+      />
+
+      <AddCategoryDialog
+        open={isCategoryDialogOpen}
+        onOpenChange={setIsCategoryDialogOpen}
+      />
+
+      {editingExpense && (
+        <EditExpenseDialog
+          expense={editingExpense}
+          onClose={() => setEditingExpense(null)}
+          onSave={handleEdit}
+        />
+      )}
+    </div>
+  )
+}

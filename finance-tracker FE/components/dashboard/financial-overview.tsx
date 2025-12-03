@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { TrendingUp, TrendingDown, Wallet } from "lucide-react"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
 
 export function FinancialOverview() {
   const [data, setData] = useState({
@@ -23,16 +22,13 @@ export function FinancialOverview() {
             Authorization: `Bearer ${token}`,
           },
         })
-
         if (!response.ok) throw new Error("Gagal mengambil data")
-
         const result = await response.json()
         setData(result.data)
       } catch (error) {
         console.error("Error:", error)
       }
     }
-
     fetchData()
   }, [])
 
@@ -96,7 +92,7 @@ export function FinancialOverview() {
         <CardContent>
           <div className="space-y-4">
             {data.recentTransactions.map((transaction: any) => (
-              <div key={transaction.id} className="flex items-center justify-between">
+              <div key={`${transaction.type}-${transaction.id}`} className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div
                     className={`rounded-full p-2 ${

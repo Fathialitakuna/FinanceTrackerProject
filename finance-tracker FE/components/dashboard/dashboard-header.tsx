@@ -45,16 +45,30 @@ export function DashboardHeader() {
             <Button
               variant="ghost"
               className="rounded-none border-b-2 border-transparent hover:border-primary h-16 px-4"
-              onClick={() => router.push("/dashboard/expenses")}
+              onClick={() => router.push("/dashboard/income")}
             >
-              Pengeluaran
+              Pemasukan
             </Button>
             <Button
               variant="ghost"
               className="rounded-none border-b-2 border-transparent hover:border-primary h-16 px-4"
-              onClick={() => router.push("/dashboard/income")}
+              onClick={() => router.push("/dashboard/expenses")}
             >
-              Pemasukan
+              Pengeluaran
+            </Button>
+             <Button
+              variant="ghost"
+              className="rounded-none border-b-2 border-transparent hover:border-primary h-16 px-4"
+              onClick={() => router.push("/dashboard/category")}
+            >
+              Kategori
+            </Button>
+            <Button
+              variant="ghost"
+              className="rounded-none border-b-2 border-transparent hover:border-primary h-16 px-4"
+              onClick={() => router.push("/dashboard/scheduler")}
+            >
+              Jadwal Otomatis
             </Button>
           </nav>
 
