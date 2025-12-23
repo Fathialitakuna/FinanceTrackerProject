@@ -41,8 +41,11 @@ export function BalanceChart({ data }: BalanceChartProps) {
               }}
             />
             <Legend />
-            <Bar dataKey="income" name="Pemasukan" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="expense" name="Pengeluaran" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
+            {/* Hijau untuk pemasukan */}
+            <Bar dataKey="income" name="Pemasukan" fill="#008000" radius={[4, 4, 0, 0]} />
+
+            {/* Merah untuk pengeluaran */}
+            <Bar dataKey="expense" name="Pengeluaran" fill="#B00000" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </CardContent>

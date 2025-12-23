@@ -98,7 +98,7 @@ export default function AddCategoryDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <div className="space-y-4 py-2">
-            <div>
+            <div className="space-y-2">
               <Label htmlFor="nama">Nama Kategori</Label>
               <Input
                 id="nama"
@@ -108,7 +108,7 @@ export default function AddCategoryDialog({
                 disabled={loading}
               />
             </div>
-            <div>
+            <div className="space-y-2">
               <Label htmlFor="jenis">Jenis Kategori</Label>
               <Select value={jenis} onValueChange={(value: "pemasukan" | "pengeluaran") => setJenis(value)}>
                 <SelectTrigger>

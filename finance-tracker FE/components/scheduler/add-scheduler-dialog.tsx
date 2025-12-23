@@ -162,7 +162,7 @@ export default function AddSchedulerDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div>
+          <div className="space-y-2">
             <Label>Jumlah</Label>
             <Input
               type="number"
@@ -172,7 +172,7 @@ export default function AddSchedulerDialog({
             />
           </div>
 
-          <div>
+          <div className="space-y-2">
             <Label>Jenis</Label>
             <Select value={jenis} onValueChange={(v) => setJenis(v as any)}>
               <SelectTrigger>
@@ -185,7 +185,7 @@ export default function AddSchedulerDialog({
             </Select>
           </div>
 
-          <div>
+          <div className="space-y-2">
             <Label>Kategori</Label>
             <Select value={kategoriId} onValueChange={(v) => setKategoriId(v)}>
               <SelectTrigger>
@@ -208,7 +208,7 @@ export default function AddSchedulerDialog({
             </Select>
           </div>
 
-          <div>
+          <div className="space-y-2">
             <Label>Tipe Pengulangan</Label>
             <Select value={repeatType} onValueChange={(v) => setRepeatType(v as any)}>
               <SelectTrigger>
@@ -223,7 +223,7 @@ export default function AddSchedulerDialog({
             </Select>
           </div>
 
-          <div>
+          <div className="space-y-2">
             <Label>Tanggal Mulai</Label>
             <Input
               type="date"
@@ -232,7 +232,7 @@ export default function AddSchedulerDialog({
             />
           </div>
 
-          <div>
+          <div className="space-y-2">
             <Label>Tanggal Akhir (Opsional)</Label>
             <Input
               type="date"
@@ -252,7 +252,7 @@ export default function AddSchedulerDialog({
             </div>
           )}
 
-          <div>
+          <div className="space-y-2">
             <Label>Catatan (Opsional)</Label>
             <Textarea
               value={catatan}

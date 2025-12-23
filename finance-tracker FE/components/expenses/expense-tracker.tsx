@@ -62,7 +62,7 @@ export function ExpenseTracker() {
           return inRange
         })
         .map((item: any) => ({
-          id: `sch-${item.id}`,
+          id: `${item.id}`,
           kategori: item.catatan || "Jadwal otomatis",
           jumlah: item.jumlah,
           tanggal: item.tanggal_mulai,
@@ -142,15 +142,31 @@ export function ExpenseTracker() {
   // ===============================
   // DELETE
   // ===============================
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: number, catatan:string) => {
+    // tambahan log buat ngecek parameter yang diterima
+    console.log("handleDelete called with id:", id, "and catatan:", catatan);
+
+    // cek apakah catatan mengandung kata "scheduler"
     try {
+      if (catatan.toLowerCase().indexOf("scheduler".toLowerCase())!= -1) {
+      console.log("Deleting expense with id:", id);
+      const token = localStorage.getItem("token")
+      const response = await fetch(`http://localhost:8000/api/scheduler/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      })        
+            if (!response.ok) throw new Error("Gagal menghapus data")
+      } else {
+      console.log("Deleting expense with id:", id);
       const token = localStorage.getItem("token")
       const response = await fetch(`http://localhost:8000/api/pengeluaran/${id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       })
+            if (!response.ok) throw new Error("Gagal menghapus data")
+      }
 
-      if (!response.ok) throw new Error("Gagal menghapus data")
+
       setExpenses((prev) => prev.filter((exp) => exp.id !== id))
     } catch (error) {
       console.error("Error:", error)

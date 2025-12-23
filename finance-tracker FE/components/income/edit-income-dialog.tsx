@@ -8,9 +8,11 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
+import { Income } from "./income-table"; // atau path yang sesuai
 
 interface EditIncomeDialogProps {
   open: boolean
+  onClose: () => void;
   onOpenChange: (open: boolean) => void
   income: any | null
   onUpdate: (updated: any) => void

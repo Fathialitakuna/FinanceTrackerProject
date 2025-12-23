@@ -1,7 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -11,21 +18,24 @@ import { useToast } from "@/hooks/use-toast"
 export interface Income {
   id: number
   tanggal: string
+  kategori: string
   jumlah: number
-  sumber: string
   catatan?: string
 }
 
 interface IncomeTableProps {
-  income: Income[]
+  incomes: Income[]
   onEdit: (income: Income) => void
-  onDelete: (id: number) => Promise<void> | void
+  onDelete: (id: number, catatan: string) => Promise<void> | void
 }
 
-export function IncomeTable({ income, onEdit, onDelete }: IncomeTableProps) {
+export function IncomeTable({ incomes, onEdit, onDelete }: IncomeTableProps) {
   const { toast } = useToast()
+
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selectedCatatan, setSelectedCatatan] = useState<string | null>(null)
+
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("id-ID", {
       style: "currency",
@@ -35,16 +45,15 @@ export function IncomeTable({ income, onEdit, onDelete }: IncomeTableProps) {
 
   const getCategoryColor = (category: string) => {
     const colors: Record<string, string> = {
-      Gaji: "bg-green-100 text-green-800",
-      Bonus: "bg-blue-100 text-blue-800",
-      Freelance: "bg-purple-100 text-purple-800",
-      Investasi: "bg-yellow-100 text-yellow-800",
-      Lainnya: "bg-gray-100 text-gray-800",
+      Gaji: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300",
+      Bonus: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300",
+      Investasi: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300",
+      Lainnya: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300",
     }
     return colors[category] || colors.Lainnya
   }
 
-  if (income.length === 0) {
+  if (incomes.length === 0) {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">Belum ada pemasukan tercatat</p>
@@ -52,52 +61,39 @@ export function IncomeTable({ income, onEdit, onDelete }: IncomeTableProps) {
     )
   }
 
-   const handleDelete = async (incomeToDelete:any) => {
-  if (incomeToDelete === null) return;
-
-  try {
-    const token = localStorage.getItem("token")
-    const response = await fetch(`http://localhost:8000/api/pemasukan/${incomeToDelete}`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (!response.ok) throw new Error("Gagal menghapus pemasukan");
-
-    // update parent state agar UI ter-update langsung tanpa refresh
-    await Promise.resolve(onDelete(incomeToDelete))
-
-    toast({
-      title: "Berhasil!",
-      description: "Pemasukan berhasil dihapus.",
-    });
-  } catch (error: any) {
-    toast({
-      title: "Gagal",
-      description:
-        error instanceof Error
-          ? error.message
-          : typeof error === "string"
-          ? error
-          : "Terjadi kesalahan saat menghapus pemasukan",
-      variant: "destructive",
-    })
-  } finally {
-    setConfirmOpen(false)
-    setSelectedId(null)
+  const handleDelete = async (id: number, selectedCatatan: string | null) => {
+    try {
+      await Promise.resolve(onDelete(id, selectedCatatan!))
+      toast({
+        title: "Berhasil!",
+        description: "Pemasukan berhasil dihapus.",
+      })
+    } catch (error: any) {
+      toast({
+        title: "Gagal",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Terjadi kesalahan saat menghapus pemasukan",
+        variant: "destructive",
+      })
+    } finally {
+      setConfirmOpen(false)
+      setSelectedId(null)
+      setSelectedCatatan(null)
+    }
   }
-}
 
-  const openConfirm = (id: number) => {
+  const openConfirm = (id: number, catatan: string | undefined) => {
     setSelectedId(id)
+    setSelectedCatatan(catatan || null)
     setConfirmOpen(true)
   }
 
   const confirmDelete = async () => {
-    if (selectedId === null) return
-    await handleDelete(selectedId)
+    if (selectedId !== null && selectedCatatan !== null) {
+      await handleDelete(selectedId, selectedCatatan)
+    }
   }
 
   return (
@@ -106,58 +102,62 @@ export function IncomeTable({ income, onEdit, onDelete }: IncomeTableProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="text-center">Tanggal</TableHead>
-              <TableHead className="text-center">Hari</TableHead>
-              <TableHead className="text-center">Kategori</TableHead>
-              <TableHead className="text-center">Keterangan</TableHead>
-              <TableHead className="text-center">Jumlah</TableHead>
-              <TableHead className="text-center">Aksi</TableHead>
+              <TableHead className="text-center w-[180px]">Tanggal</TableHead>
+              <TableHead className="text-center w-[180px]">Hari</TableHead>
+              <TableHead className="text-center w-[180px]">Kategori</TableHead>
+              <TableHead className="text-center w-[180px]">Keterangan</TableHead>
+              <TableHead className="text-center w-[180px]">Jumlah</TableHead>
+              <TableHead className="text-center w-[180px]">Aksi</TableHead>
             </TableRow>
           </TableHeader>
 
           <TableBody>
-            {income.map((item) => (
-              <TableRow key={item.id}>
-                <TableCell className="text-center">{item.tanggal}</TableCell>
+            {incomes.map((inc) => {
+              const day = new Date(inc.tanggal).toLocaleDateString("id-ID", {
+                weekday: "long",
+              })
 
-                <TableCell className="text-center">
-                  {new Date(item.tanggal).toLocaleDateString("id-ID", {
-                    weekday: "long",
-                  })}
-                </TableCell>
-
-                <TableCell className="text-center">
-                  <Badge className={`${getCategoryColor(item.sumber)} mx-auto`}>{item.sumber}</Badge>
-                </TableCell>
-
-                <TableCell className="text-center">{item.catatan || "-"}</TableCell>
-
-                <TableCell className="text-center font-semibold">{formatCurrency(item.jumlah)}</TableCell>
-
-                <TableCell className="flex justify-center gap-2">
-                  <Button size="icon" variant="outline" onClick={() => onEdit(item)}>
-                    <Pencil className="w-4 h-4" />
-                  </Button>
-
-                  <Button size="icon" variant="destructive" onClick={() => openConfirm(item.id)}>
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+              return (
+                <TableRow key={inc.id}>
+                  <TableCell className="text-center">{inc.tanggal}</TableCell>
+                  <TableCell className="text-center">{day}</TableCell>
+                  <TableCell className="text-center">
+                    <Badge className={`${getCategoryColor(inc.kategori)} mx-auto`}>
+                      {inc.kategori}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-center">{inc.catatan || "-"}</TableCell>
+                  <TableCell className="text-center">
+                    {formatCurrency(inc.jumlah)}
+                  </TableCell>
+                  <TableCell className="flex justify-center gap-2">
+                    <Button size="icon" variant="outline" onClick={() => onEdit(inc)}>
+                      <Pencil className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="destructive"
+                      onClick={() => openConfirm(inc.id, inc.catatan)}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
           </TableBody>
         </Table>
       </div>
 
-      {/* Konfirmasi hapus */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent aria-describedby={undefined} className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Hapus pemasukan</DialogTitle>
+            <DialogTitle>Hapus Pemasukan</DialogTitle>
           </DialogHeader>
-          <div className="py-2">
-            <p>Apakah Anda yakin ingin menghapus pemasukan ini? Tindakan ini tidak dapat dibatalkan.</p>
-          </div>
+          <p>
+            Apakah Anda yakin ingin menghapus pemasukan ini?  
+            Tindakan ini <strong>tidak dapat dibatalkan</strong>.
+          </p>
           <div className="flex justify-end gap-3 pt-4">
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>
               Batal

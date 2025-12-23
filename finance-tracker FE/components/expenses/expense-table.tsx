@@ -23,10 +23,13 @@ export interface Expense {
   catatan?: string
 }
 
+// ==================
+// Interface fungsimya buat set-up parameter yang dikirim ke ExpenseTable
+// Parameter ini nentuin function ama data yang diperlu oleh function edit & delete
 interface ExpenseTableProps {
   expenses: Expense[]
   onEdit: (expense: Expense) => void
-  onDelete: (id: number) => Promise<void> | void
+  onDelete: (id: number, catatan:string) => Promise<void> | void
 }
 
 export function ExpenseTable({ expenses, onEdit, onDelete }: ExpenseTableProps) {
@@ -34,7 +37,8 @@ export function ExpenseTable({ expenses, onEdit, onDelete }: ExpenseTableProps) 
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
-
+  // tambahan state buat nyimpen catatan dari expense yang mau dihapus
+  const [selectedCatatan, setSelectedCatatan] = useState<string | null>(null)
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("id-ID", {
       style: "currency",
@@ -42,6 +46,7 @@ export function ExpenseTable({ expenses, onEdit, onDelete }: ExpenseTableProps) 
       minimumFractionDigits: 0,
     }).format(amount)
 
+  // Fungsi buat nentuin warna badge kategori default
   const getCategoryColor = (category: string) => {
     const colors: Record<string, string> = {
       Belanja: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300",
@@ -61,9 +66,10 @@ export function ExpenseTable({ expenses, onEdit, onDelete }: ExpenseTableProps) 
     )
   }
 
-  const handleDelete = async (id: number) => {
+  // nambahin param catatan karena dibutuhin di handleDelete
+  const handleDelete = async (id: number, selectedCatatan: string | null) => {
     try {
-      await Promise.resolve(onDelete(id))
+      await Promise.resolve(onDelete(id, selectedCatatan!))
 
       toast({
         title: "Berhasil!",
@@ -81,17 +87,19 @@ export function ExpenseTable({ expenses, onEdit, onDelete }: ExpenseTableProps) 
     } finally {
       setConfirmOpen(false)
       setSelectedId(null)
+      setSelectedCatatan(null)
     }
   }
 
-  const openConfirm = (id: number) => {
+  const openConfirm = (id: number, catatan: string | undefined) => {
     setSelectedId(id)
+    setSelectedCatatan(catatan!) // "!" mastiian catatan tidak undefined
     setConfirmOpen(true)
   }
 
   const confirmDelete = async () => {
-    if (selectedId !== null) {
-      await handleDelete(selectedId)
+    if (selectedId !== null && selectedCatatan !== null) {
+      await handleDelete(selectedId, selectedCatatan)
     }
   }
 
@@ -139,7 +147,8 @@ export function ExpenseTable({ expenses, onEdit, onDelete }: ExpenseTableProps) 
                       <Pencil className="w-4 h-4" />
                     </Button>
 
-                    <Button size="icon" variant="destructive" onClick={() => openConfirm(exp.id)}>
+                    {/* nambah exp.catatan biar bisa ngirim data catatan */}
+                    <Button size="icon" variant="destructive" onClick={() => openConfirm(exp.id, exp.catatan)}>
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   </TableCell>
@@ -166,6 +175,7 @@ export function ExpenseTable({ expenses, onEdit, onDelete }: ExpenseTableProps) 
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>
               Batal
             </Button>
+            
             <Button variant="destructive" onClick={confirmDelete}>
               Hapus
             </Button>
